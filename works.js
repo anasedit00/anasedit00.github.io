@@ -68,7 +68,7 @@ window.WORKS = [
       { id: "abderrahim-signs", en: "Warning signs", ar: "علامات الخطر", by: "Dr Abderrahim", reelOnly: true },
       { id: "mehdy-comfort", en: "Baby comfort", ar: "راحة الرضيع", by: "Dr Mehdy", v: 3 },
       { id: "nabil-tired", en: "Tired and weak", ar: "العياء ونقص القوة", by: "Dr Nabil", v: 3 },
-      { id: "mehdy-walking", en: "Between sitting and walking", ar: "بين الجلوس والمشي", by: "Dr Mehdy", v: 2 },
+      { id: "mehdy-walking", en: "Between sitting and walking", ar: "بين الجلوس والمشي", by: "Dr Mehdy", v: 3 },
       { id: "nabil-fibre", en: "Dietary fibre", ar: "الألياف الغذائية", by: "Dr Nabil", v: 2 }
     ]
   },
