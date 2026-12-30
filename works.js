@@ -3,11 +3,10 @@ window.WORKS = [
   {
     key: "long",
     en: "Long-form", ar: "محتوى طويل",
-    enText: "Match-day vlogs, a football documentary and talking-head videos.",
-    arText: "فلوغات المباريات ووثائقي كرة قدم وفيديوهات حديث أمام الكاميرا.",
+    enText: "A football documentary, a car-event vlog and talking-head videos.",
+    arText: "وثائقي كرة قدم وفلوغ من حدث للسيارات وفيديوهات حديث أمام الكاميرا.",
     items: [
       { id: "yt-final", en: "The story of the Morocco v Senegal final", ar: "حكاية نهائي المغرب والسنغال", by: "Arif Abdessamad", wide: true, yt: "XIUhQql692M", clip: [6, 41], exact: true },
-      { id: "yt-cameroon", en: "Morocco beat Cameroon 2-0", ar: "المغرب يهزم الكاميرون 2-0", by: "Arif Abdessamad", wide: true, yt: "AZX40f6TPRM", clip: [80, 103], slow: .5 },
       { id: "yt-slalom", en: "Slalomania, full chaos", ar: "يوم مع سيارات السلالوم", by: "Arif Abdessamad", wide: true, yt: "R-eOEuBirqs", clip: [0, 24] },
       { id: "pythagoras", en: "The Pythagoras question that had students panicking", ar: "سؤال فيثاغورس الذي أربك الطلاب", by: "Maths lesson", wide: true },
       { id: "website", en: "Why you need a website", ar: "بماذا يفيدك موقع إلكتروني؟", by: "Talking head", wide: true }
