@@ -191,4 +191,4 @@ dialog.flat #pVideo{width:min(1100px,calc(100vw - 24px));aspect-ratio:16/9}
   .pbar{flex-wrap:wrap}.pbar div{flex-basis:100%}.pbar button{flex:1}
   #pVideo{max-height:calc(100dvh - 150px)}dialog.tall #pVideo{height:calc(100dvh - 150px);max-width:100%}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.shot video{transition:none}.views ul{animation:none;width:auto;overflow-x:auto;padding-inline:16px}.hero *,.hero *::before{animation:none!important}#brands ul{animation:none;width:auto;flex-wrap:wrap;justify-content:center}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

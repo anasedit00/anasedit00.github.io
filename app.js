@@ -1,6 +1,5 @@
 {
   const $ = id => document.getElementById(id);
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const every = WORKS.flatMap(g => g.items);
   const all = every.filter(w => !w.reelOnly);   // reelOnly: named in the showreel, no card and no player
   const find = id => every.find(w => w.id === id);
@@ -16,21 +15,24 @@
     <span class="shot"><img src="media/${w.id}.jpg${ver(w)}" alt="" loading="lazy">${w.yt ? "" : `<video src="media/${w.id}-loop.mp4${ver(w)}" muted loop playsinline preload="none"></video>`}</span>
     <b>${t(w)}</b><small dir="auto">${w.by}</small></button>`;
 
+  const onScreen = new Set();
+  const preview = v => { v.muted = true; v.play().then(() => v.classList.add("live")).catch(() => {}); };
   const seen = new IntersectionObserver(entries => {
     for (const e of entries) {
       const v = e.target.querySelector("video");
-      if (e.isIntersecting) v.play().then(() => v.classList.add("live")).catch(() => {});
-      else v.pause();
+      if (e.isIntersecting) { onScreen.add(v); preview(v); }
+      else { onScreen.delete(v); v.pause(); }
     }
   }, { threshold: .35 });
 
   /* Most watched reels: same-size covers on a moving strip, two identical halves so the loop has no seam */
   const views = v => `<div class="views" dir="ltr"><p class="wrap" dir="${lang === "ar" ? "rtl" : "ltr"}">${v[lang]}</p>
-    <ul>${[0, 1, 2, 3].slice(0, calm ? 1 : 4).map(n => v.top.map(r =>
+    <ul>${[0, 1, 2, 3].map(n => v.top.map(r =>
       `<li${n ? ' aria-hidden="true"' : ""}><img src="img/${r.img}.jpg" alt=""><b><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z"/></svg>${r.n}</b></li>`).join("")).join("")}</ul></div>`;
 
   function drawWork() {
     seen.disconnect();
+    onScreen.clear();
     $("work").innerHTML = WORKS.map(g => {
       const wide = g.items.filter(w => w.wide), tall = g.items.filter(w => !w.wide && !w.reelOnly);
       const tallGrid = tall.length ? `<div class="grid${tall.length === 4 ? " four" : ""}" style="--n:${tall.length > 7 ? Math.ceil(tall.length / 2) : Math.max(tall.length, 4)}">${tall.map(card).join("")}</div>` : "";
@@ -41,7 +43,7 @@
     }).join("");
     document.querySelectorAll(".card").forEach(c => {
       c.onclick = () => openPlayer(c.dataset.id);
-      if (!calm && c.querySelector("video")) seen.observe(c);
+      if (c.querySelector("video")) seen.observe(c);
     });
   }
 
@@ -53,7 +55,7 @@
     return `<li${copy ? ' aria-hidden="true"' : ""}><img src="img/logos/${b.logo}" alt="${b.name}" style="--h:${h.toFixed(0)};aspect-ratio:${b.r}"></li>`;
   };
   $("brands").innerHTML = BRANDS.map(row =>
-    `<ul>${[0, 1, 2, 3].slice(0, calm ? 1 : 4).map(n => row.map(b => logo(b, n)).join("")).join("")}</ul>`).join("");
+    `<ul>${[0, 1, 2, 3].map(n => row.map(b => logo(b, n)).join("")).join("")}</ul>`).join("");
 
   /* Showreel timeline */
   const reel = $("reel"), SEG = 2, LEN = REEL.length * SEG;
@@ -100,8 +102,9 @@
   };
   reel.addEventListener("play", syncPlay);
   reel.addEventListener("pause", syncPlay);
-  const playReel = () => reel.play().catch(syncPlay);
-  $("play").onclick = () => reel.paused ? playReel() : reel.pause();
+  let blocked = false;
+  const playReel = () => { reel.muted = true; return reel.play().then(() => { blocked = false; }).catch(e => { blocked = e.name === "NotAllowedError"; syncPlay(); }); };
+  $("play").onclick = () => { if (reel.paused) playReel(); else reel.pause(); };
 
   const seek = s => { reel.currentTime = Math.max(0, Math.min(LEN - .05, s)); };
   const wrap = s => (s % LEN + LEN) % LEN;
@@ -138,7 +141,7 @@
   /* Client messages: each one "types", lands, then they light up in turn */
   const msgs = $("msgs");
   msgs.innerHTML = REVIEWS.map((m, i) => `<li style="--i:${i}"><span dir="auto">${m}</span><i aria-hidden="true"><b></b><b></b><b></b></i></li>`).join("");
-  if (!calm) {
+  {
     msgs.className = "wait";
     let turn = 0, timer, ready = 0;
     const light = () => {
@@ -156,7 +159,7 @@
   }
 
   /* Hero: shapes and portrait follow the pointer a little */
-  if (!calm && matchMedia("(hover: hover)").matches) {
+  if (matchMedia("(hover: hover)").matches) {
     const hero = $("hero");
     hero.onpointermove = e => {
       hero.style.setProperty("--px", (e.clientX / innerWidth - .5).toFixed(3));
@@ -216,7 +219,14 @@
     try { localStorage.setItem("lang", lang); } catch {}
   };
 
+  /* Phones in battery-saver mode refuse to start videos alone: any tap starts the ones on screen */
+  addEventListener("click", e => {
+    if (player.open) return;
+    onScreen.forEach(v => { if (v.paused) preview(v); });
+    if (blocked && !e.target.closest("#play")) playReel();
+  });
+
   setLang(lang);
   syncPlay();
-  if (!calm) playReel();
+  playReel();
 }
