@@ -18,7 +18,8 @@
   const onScreen = new Set();
   const preview = v => { v.muted = true; v.play().then(() => v.classList.add("live")).catch(() => {}); };
 
-  /* YouTube cards: the thumbnail holds 1.5 s, then YouTube's own player runs muted inside the card, looping clip: [from, to].
+  /* YouTube cards: the thumbnail holds 1.5 s, then YouTube's own player runs muted inside the card, looping clip: [from, to], at slow speed if set.
+     With exact, it starts a second early under the thumbnail, so the reveal lands right on "from".
      If the phone refuses to autoplay, or YouTube is slow, the thumbnail simply stays. */
   const YT = "https://www.youtube-nocookie.com", HOLD = 1500, ytOn = new Map();
   const ytSay = (f, m) => f.contentWindow?.postMessage(JSON.stringify(m), YT);
@@ -27,7 +28,7 @@
     if (ytOn.has(c)) return;
     const w = find(c.dataset.id), f = document.createElement("iframe"), p = { f, w, at: performance.now(), jumped: 0 };
     f.allow = "autoplay; encrypted-media"; f.tabIndex = -1; f.title = ""; f.setAttribute("aria-hidden", "true");
-    f.src = `${YT}/embed/${w.yt}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1&start=${w.clip[0]}&origin=${encodeURIComponent(location.origin)}`;
+    f.src = `${YT}/embed/${w.yt}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1&start=${w.clip[0] - (w.exact ? 1 : 0)}&origin=${encodeURIComponent(location.origin)}`;
     f.onload = () => ytSay(f, { event: "listening", id: w.yt });
     ytOn.set(c, p);
     c.querySelector(".shot").append(f);
@@ -46,7 +47,11 @@
     let m; try { m = JSON.parse(e.data); } catch { return; }
     const i = m.info;
     if (!i || typeof i !== "object") return;
-    if (i.playerState === 1 && !p.timer) p.timer = setTimeout(() => p.f.classList.add("live"), Math.max(0, HOLD - (performance.now() - p.at)));
+    if (i.playerState === 1) p.playing = true;
+    if (p.playing && !p.timer && i.currentTime >= p.w.clip[0]) p.timer = setTimeout(() => {
+      if (p.w.slow) ytDo(p.f, "setPlaybackRate", [p.w.slow]);
+      p.f.classList.add("live");
+    }, Math.max(0, HOLD - (performance.now() - p.at)));
     if (i.currentTime >= p.w.clip[1] && performance.now() - p.jumped > 1000) { p.jumped = performance.now(); ytDo(p.f, "seekTo", [p.w.clip[0], true]); }
   });
 
