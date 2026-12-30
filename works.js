@@ -19,7 +19,7 @@ window.WORKS = [
     enText: "Formal edits from the UAE and Morocco: elegant subtitles, clean app screens and a calm pace.",
     arText: "مونتاج رسمي من الإمارات والمغرب: ترجمة أنيقة وشاشات تطبيقات نظيفة وإيقاع هادئ.",
     items: [
-      { id: "qissat-athar", en: "Qissat Athar", ar: "قصة أثر", by: "UAE", wide: true },
+      { id: "qissat-athar", en: "Qissat Athar", ar: "قصة أثر", by: "UAE", wide: true, v: 2 },
       { id: "taaziz", en: "Taaziz programme", ar: "برنامج تعزيز", by: "AIM Agency", wide: true },
       { id: "lab", en: "Innovation lab", ar: "مختبر الابتكار", by: "AIM Agency", wide: true },
       { id: "alanoud-uae", en: "UAE achievements", ar: "إنجازات الإمارات", by: "Alanoud" },
