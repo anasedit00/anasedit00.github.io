@@ -1,0 +1,222 @@
+{
+  const $ = id => document.getElementById(id);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const every = WORKS.flatMap(g => g.items);
+  const all = every.filter(w => !w.reelOnly);   // reelOnly: named in the showreel, no card and no player
+  const find = id => every.find(w => w.id === id);
+  const ver = w => w.v ? `?v=${w.v}` : "";      // raise v on an item when its cover or preview changes
+  const t = w => w[lang];
+
+  let stored = null;
+  try { stored = localStorage.getItem("lang"); } catch {}
+  let lang = stored || (navigator.language.startsWith("ar") ? "ar" : "en");
+
+  /* Work sections */
+  const card = w => `<button class="card${w.wide ? " wide" : ""}" type="button" data-id="${w.id}">
+    <span class="shot"><img src="media/${w.id}.jpg${ver(w)}" alt="" loading="lazy">${w.yt ? "" : `<video src="media/${w.id}-loop.mp4${ver(w)}" muted loop playsinline preload="none"></video>`}</span>
+    <b>${t(w)}</b><small dir="auto">${w.by}</small></button>`;
+
+  const seen = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const v = e.target.querySelector("video");
+      if (e.isIntersecting) v.play().then(() => v.classList.add("live")).catch(() => {});
+      else v.pause();
+    }
+  }, { threshold: .35 });
+
+  /* Most watched reels: same-size covers on a moving strip, two identical halves so the loop has no seam */
+  const views = v => `<div class="views" dir="ltr"><p class="wrap" dir="${lang === "ar" ? "rtl" : "ltr"}">${v[lang]}</p>
+    <ul>${[0, 1, 2, 3].slice(0, calm ? 1 : 4).map(n => v.top.map(r =>
+      `<li${n ? ' aria-hidden="true"' : ""}><img src="img/${r.img}.jpg" alt=""><b><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z"/></svg>${r.n}</b></li>`).join("")).join("")}</ul></div>`;
+
+  function drawWork() {
+    seen.disconnect();
+    $("work").innerHTML = WORKS.map(g => {
+      const wide = g.items.filter(w => w.wide), tall = g.items.filter(w => !w.wide && !w.reelOnly);
+      const tallGrid = tall.length ? `<div class="grid${tall.length === 4 ? " four" : ""}" style="--n:${tall.length > 7 ? Math.ceil(tall.length / 2) : Math.max(tall.length, 4)}">${tall.map(card).join("")}</div>` : "";
+      const wideGrid = wide.length ? `<div class="grid wides${wide.length === 4 ? " two" : wide.length === 5 ? " five" : ""}">${wide.map(card).join("")}</div>` : "";
+      const grids = wide.length === 3 && tall.length === 2
+        ? `<div class="mixed">${tall.map(card).join("")}<div class="trio">${wide.map(card).join("")}</div></div>` : wideGrid + tallGrid;
+      return `<section class="band"><div class="wrap"><header><h2>${g[lang]}</h2><p>${g[lang + "Text"]}</p></header>${g.views ? `</div>${views(g.views)}<div class="wrap">` : ""}${grids}</div></section>`;
+    }).join("");
+    document.querySelectorAll(".card").forEach(c => {
+      c.onclick = () => openPlayer(c.dataset.id);
+      if (!calm && c.querySelector("video")) seen.observe(c);
+    });
+  }
+
+
+  /* Moving strips of clients: two identical halves per row, so the loop has no seam.
+     Every logo gets the same visual area, whatever its shape. */
+  const logo = (b, copy) => {
+    const h = Math.min(Math.sqrt(9200 / b.r), 98);
+    return `<li${copy ? ' aria-hidden="true"' : ""}><img src="img/logos/${b.logo}" alt="${b.name}" style="--h:${h.toFixed(0)};aspect-ratio:${b.r}"></li>`;
+  };
+  $("brands").innerHTML = BRANDS.map(row =>
+    `<ul>${[0, 1, 2, 3].slice(0, calm ? 1 : 4).map(n => row.map(b => logo(b, n)).join("")).join("")}</ul>`).join("");
+
+  /* Showreel timeline */
+  const reel = $("reel"), SEG = 2, LEN = REEL.length * SEG;
+  let current = -1;
+
+  function drawClips() {
+    $("v1").innerHTML = [0, 1, 2].map(() => REEL.map((id, i) =>
+      `<div class="clip"><img src="media/reel-${i + 1}.jpg?v=16" alt="" draggable="false"></div>`).join("")).join("");
+    measure();
+    current = -1;
+    showTime();
+  }
+
+  /* The strip holds three copies of the clips and slides under a fixed playhead, so it never ends */
+  let step = 1, half = 0, dragging = false, want = 0;
+  function measure() {
+    const c = $("v1").children;
+    step = c[1].offsetLeft - c[0].offsetLeft;
+    half = $("tracks").clientWidth / 2;
+  }
+
+  function showTime() {
+    const s = Math.min(dragging ? want : reel.currentTime, LEN - .01), i = Math.floor(s / SEG);
+    $("v1").style.transform = `translateX(${half - (LEN + s) / SEG * step}px)`;
+    const two = n => String(Math.floor(n)).padStart(2, "0");
+    $("tc").textContent = `00:${two(s)}:${two(s % 1 * 30)}`;
+    if (i === current) return;
+    current = i;
+    const w = find(REEL[i]);
+    $("nowTitle").textContent = t(w);
+    $("nowBy").textContent = w.by;
+    $("tracks").setAttribute("aria-valuenow", Math.floor(s));
+    $("tracks").setAttribute("aria-valuetext", t(w));
+    [...$("v1").children].forEach((c, n) => c.classList.toggle("on", n % REEL.length === i));
+  }
+
+  (function tick() { if (!reel.paused || reel.seeking) showTime(); requestAnimationFrame(tick); })();
+  reel.addEventListener("seeked", showTime);
+  addEventListener("resize", () => { measure(); showTime(); });
+
+  const syncPlay = () => {
+    $("play").classList.toggle("off", reel.paused);
+    $("play").setAttribute("aria-label", reel.paused ? "Play" : "Pause");
+  };
+  reel.addEventListener("play", syncPlay);
+  reel.addEventListener("pause", syncPlay);
+  const playReel = () => reel.play().catch(syncPlay);
+  $("play").onclick = () => reel.paused ? playReel() : reel.pause();
+
+  const seek = s => { reel.currentTime = Math.max(0, Math.min(LEN - .05, s)); };
+  const wrap = s => (s % LEN + LEN) % LEN;
+  let resume = false, fromX = 0, fromS = 0, moved = false;
+  $("tracks").onpointerdown = e => {
+    resume = !reel.paused; reel.pause();
+    fromX = e.clientX; fromS = want = reel.currentTime; moved = false; dragging = true;
+    $("tracks").setPointerCapture(e.pointerId);
+  };
+  $("tracks").onpointermove = e => {
+    if (!dragging) return;
+    const dx = e.clientX - fromX;
+    if (!moved && Math.abs(dx) < 5) return;
+    moved = true;
+    want = wrap(fromS - dx / step * SEG);
+    showTime();
+    if (!reel.seeking) seek(want);
+  };
+  $("tracks").onpointerup = $("tracks").onpointercancel = e => {
+    if (!dragging) return;
+    if (!moved && e.type === "pointerup") {
+      const x = e.clientX - $("tracks").getBoundingClientRect().left - half;
+      want = Math.floor(wrap(fromS + x / step * SEG) / SEG) * SEG + .02;
+    }
+    seek(want);
+    dragging = false; if (resume) playReel();
+  };
+  $("tracks").onkeydown = e => {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (by) { e.preventDefault(); seek(wrap(reel.currentTime + by)); }
+  };
+  $("monitor").onclick = () => openPlayer(REEL[Math.max(current, 0)]);
+
+  /* Client messages: each one "types", lands, then they light up in turn */
+  const msgs = $("msgs");
+  msgs.innerHTML = REVIEWS.map((m, i) => `<li style="--i:${i}"><span dir="auto">${m}</span><i aria-hidden="true"><b></b><b></b><b></b></i></li>`).join("");
+  if (!calm) {
+    msgs.className = "wait";
+    let turn = 0, timer, ready = 0;
+    const light = () => {
+      msgs.querySelector(".on")?.classList.remove("on");
+      msgs.children[turn].classList.add("on");
+      turn = (turn + 5) % REVIEWS.length;
+    };
+    new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (!e.isIntersecting) return;
+      const first = msgs.classList.replace("wait", "go");
+      timer = setInterval(() => { if (performance.now() > ready) light(); }, 1800);
+      if (first) ready = performance.now() + REVIEWS.length * 300 + 900;
+    }, { threshold: .2 }).observe(msgs);
+  }
+
+  /* Hero: shapes and portrait follow the pointer a little */
+  if (!calm && matchMedia("(hover: hover)").matches) {
+    const hero = $("hero");
+    hero.onpointermove = e => {
+      hero.style.setProperty("--px", (e.clientX / innerWidth - .5).toFixed(3));
+      hero.style.setProperty("--py", (e.clientY / innerHeight - .5).toFixed(3));
+    };
+  }
+
+  /* Full player */
+  const player = $("player"), pv = $("pVideo"), frame = $("pFrame");
+  const stop = () => { pv.pause(); pv.removeAttribute("src"); pv.load(); frame.removeAttribute("src"); };
+  let playing = 0, reelWasOn = false;
+  function show(i) {
+    playing = (i + all.length) % all.length;
+    const w = all[playing];
+    player.className = w.wide ? "flat" : "tall";
+    $("pTitle").textContent = t(w);
+    $("pBy").textContent = w.by;
+    stop();
+    pv.hidden = !!w.yt;
+    frame.hidden = $("pYt").hidden = !w.yt;
+    if (w.yt) {
+      frame.src = `https://www.youtube-nocookie.com/embed/${w.yt}?autoplay=1&rel=0`;
+      $("pYt").href = `https://www.youtube.com/watch?v=${w.yt}`;
+      return;
+    }
+    pv.poster = `media/${w.id}.jpg${ver(w)}`;
+    pv.src = `media/${w.id}.mp4`;
+    pv.play().catch(() => {});
+  }
+  function openPlayer(id) {
+    const i = all.findIndex(w => w.id === id);
+    if (i < 0) return;
+    reelWasOn = !reel.paused; reel.pause();
+    player.showModal();
+    show(i);
+  }
+  $("prev").onclick = () => show(playing - 1);
+  $("next").onclick = () => show(playing + 1);
+  $("close").onclick = () => player.close();
+  player.onclick = e => { if (e.target === player) player.close(); };
+  player.onclose = () => { stop(); if (reelWasOn) playReel(); };
+
+  /* Language */
+  function setLang(l) {
+    lang = l;
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-en]").forEach(e => { e.textContent = e.dataset[l]; });
+    $("lang").textContent = l === "ar" ? "English" : "العربية";
+    $("lang").lang = l === "ar" ? "en" : "ar";
+    $("monitor").setAttribute("aria-label", l === "ar" ? "شاهد الفيديو كاملا" : "Watch the full video");
+    drawWork();
+    drawClips();
+  }
+  $("lang").onclick = () => {
+    setLang(lang === "ar" ? "en" : "ar");
+    try { localStorage.setItem("lang", lang); } catch {}
+  };
+
+  setLang(lang);
+  syncPlay();
+  if (!calm) playReel();
+}
