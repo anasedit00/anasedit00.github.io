@@ -18,28 +18,46 @@
   const onScreen = new Set();
   const preview = v => { v.muted = true; v.play().then(() => v.classList.add("live")).catch(() => {}); };
 
-  /* YouTube cards: the thumbnail holds 1.5 s, then YouTube's own player runs muted inside the card, looping clip: [from, to], at slow speed if set.
+  /* YouTube cards: the player loads hidden under the thumbnail while the card is still about two screens away, then waits, paused at its first frame.
+     Once the card is on screen the thumbnail holds HOLD ms, then the muted video shows, looping clip: [from, to], at slow speed if set.
      With exact, it starts a second early under the thumbnail, so the reveal lands right on "from".
      If the phone refuses to autoplay, or YouTube is slow, the thumbnail simply stays. */
-  const YT = "https://www.youtube-nocookie.com", HOLD = 1500, ytOn = new Map();
+  const YT = "https://www.youtube-nocookie.com", HOLD = 1100, ytOn = new Map();
   const ytSay = (f, m) => f.contentWindow?.postMessage(JSON.stringify(m), YT);
   const ytDo = (f, func, args = []) => ytSay(f, { event: "command", func, args });
-  function ytStart(c) {
+  const ytFrom = w => w.clip[0] - (w.exact ? 1 : 0);
+  function ytLoad(c) {
     if (ytOn.has(c)) return;
-    const w = find(c.dataset.id), f = document.createElement("iframe"), p = { f, w, at: performance.now(), jumped: 0 };
+    const w = find(c.dataset.id), f = document.createElement("iframe"), p = { f, w, jumped: 0 };
     f.allow = "autoplay; encrypted-media"; f.tabIndex = -1; f.title = ""; f.setAttribute("aria-hidden", "true");
-    f.src = `${YT}/embed/${w.yt}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1&start=${w.clip[0] - (w.exact ? 1 : 0)}&origin=${encodeURIComponent(location.origin)}`;
+    f.src = `${YT}/embed/${w.yt}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1&start=${ytFrom(w)}&origin=${encodeURIComponent(location.origin)}`;
     f.onload = () => ytSay(f, { event: "listening", id: w.yt });
     ytOn.set(c, p);
     c.querySelector(".shot").append(f);
   }
-  function ytStop(c) {
+  function ytDrop(c) {
     const p = ytOn.get(c);
     if (!p) return;
     clearTimeout(p.timer);
     p.f.remove();
     ytOn.delete(c);
   }
+  function ytShow(c) {
+    ytLoad(c);
+    const p = ytOn.get(c);
+    if (p.shown) return;
+    p.shown = performance.now();
+    if (p.ready) p.timer = setTimeout(() => ytDo(p.f, "playVideo"), HOLD - (p.w.exact ? 1000 : 300));
+  }
+  function ytHide(c) {
+    const p = ytOn.get(c);
+    if (!p?.shown) return;
+    clearTimeout(p.timer);
+    p.shown = 0;
+    p.f.classList.remove("live");
+    if (p.ready) ytPark(p);
+  }
+  const ytPark = p => { ytDo(p.f, "pauseVideo"); ytDo(p.f, "seekTo", [ytFrom(p.w), true]); };
   addEventListener("message", e => {
     if (e.origin !== YT || typeof e.data !== "string") return;
     const p = [...ytOn.values()].find(p => p.f.contentWindow === e.source);
@@ -47,17 +65,25 @@
     let m; try { m = JSON.parse(e.data); } catch { return; }
     const i = m.info;
     if (!i || typeof i !== "object") return;
-    if (i.playerState === 1) p.playing = true;
-    if (p.playing && !p.timer && i.currentTime >= p.w.clip[0]) p.timer = setTimeout(() => {
-      if (p.w.slow) ytDo(p.f, "setPlaybackRate", [p.w.slow]);
-      p.f.classList.add("live");
-    }, Math.max(0, HOLD - (performance.now() - p.at)));
+    if ("playerState" in i) p.playing = i.playerState === 1;
+    if (p.playing && !p.ready) { p.ready = true; if (!p.shown) return ytPark(p); }
+    if (!p.shown || !p.playing) return;
+    if (!p.f.classList.contains("live") && i.currentTime >= p.w.clip[0]) {
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        if (p.w.slow) ytDo(p.f, "setPlaybackRate", [p.w.slow]);
+        p.f.classList.add("live");
+      }, Math.max(0, HOLD - (performance.now() - p.shown)));
+    }
     if (i.currentTime >= p.w.clip[1] && performance.now() - p.jumped > 1000) { p.jumped = performance.now(); ytDo(p.f, "seekTo", [p.w.clip[0], true]); }
   });
+  const near = new IntersectionObserver(entries => {
+    for (const e of entries) e.isIntersecting ? ytLoad(e.target) : ytDrop(e.target);
+  }, { rootMargin: "200% 0px" });
 
   const seen = new IntersectionObserver(entries => {
     for (const e of entries) {
-      if (e.target.classList.contains("yt")) { e.isIntersecting ? ytStart(e.target) : ytStop(e.target); continue; }
+      if (e.target.classList.contains("yt")) { e.isIntersecting ? ytShow(e.target) : ytHide(e.target); continue; }
       const v = e.target.querySelector("video");
       if (e.isIntersecting) { onScreen.add(v); preview(v); }
       else { onScreen.delete(v); v.pause(); }
@@ -72,7 +98,8 @@
   function drawWork() {
     seen.disconnect();
     onScreen.clear();
-    [...ytOn.keys()].forEach(ytStop);
+    near.disconnect();
+    [...ytOn.keys()].forEach(ytDrop);
     $("work").innerHTML = WORKS.map(g => {
       const wide = g.items.filter(w => w.wide), tall = g.items.filter(w => !w.wide && !w.reelOnly);
       const tallGrid = tall.length ? `<div class="grid${tall.length === 4 ? " four" : ""}" style="--n:${tall.length > 7 ? Math.ceil(tall.length / 2) : Math.max(tall.length, 4)}">${tall.map(card).join("")}</div>` : "";
@@ -83,6 +110,7 @@
     }).join("");
     document.querySelectorAll(".card").forEach(c => {
       c.onclick = () => openPlayer(c.dataset.id);
+      if (c.classList.contains("yt")) near.observe(c);
       if (c.querySelector("video") || c.classList.contains("yt")) seen.observe(c);
     });
   }
