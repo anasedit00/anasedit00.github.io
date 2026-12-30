@@ -63,7 +63,7 @@ window.WORKS = [
     items: [
       { id: "abderrahim-46", en: "46 hours later", ar: "بعد 46 ساعة", by: "Dr Abderrahim", v: 2 },
       { id: "mehdy-head", en: "Supporting a baby's head", ar: "سند رأس الرضيع", by: "Dr Mehdy" },
-      { id: "abderrahim-teeth", en: "Brushing and your teeth", ar: "غسل الأسنان", by: "Dr Abderrahim" },
+      { id: "abderrahim-teeth", en: "Brushing and your teeth", ar: "غسل الأسنان", by: "Dr Abderrahim", v: 2 },
       { id: "tayyibat", en: "The Tayyibat diet", ar: "نظام الطيبات", by: "Health short" },
       { id: "abderrahim-signs", en: "Warning signs", ar: "علامات الخطر", by: "Dr Abderrahim", reelOnly: true },
       { id: "mehdy-comfort", en: "Baby comfort", ar: "راحة الرضيع", by: "Dr Mehdy", v: 3 },
